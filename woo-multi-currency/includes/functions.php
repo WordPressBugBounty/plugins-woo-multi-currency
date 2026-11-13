@@ -103,10 +103,286 @@ if ( ! function_exists( 'wmc_locate_template' ) ) {
 		return apply_filters( 'wmc_locate_template', $template, $template_name, $template_path );
 	}
 }
+if ( ! function_exists( 'wmc_is_request_to_store_api' ) ) {
+	/**
+	 * Whether the current request targets WooCommerce Store API (/wc/store).
+	 *
+	 * @return bool
+	 */
+	function wmc_is_request_to_store_api() {
+		$request_uri = '';
+		if ( ! empty( $_SERVER['REQUEST_URI'] ) ) {
+			$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		}
+		if ( $request_uri && false !== strpos( $request_uri, '/wc/store' ) ) {
+			return true;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- REST route detection only.
+		if ( ! empty( $_REQUEST['rest_route'] ) ) {
+			$rest_route = sanitize_text_field( wp_unslash( $_REQUEST['rest_route'] ) );
+			if ( false !== strpos( $rest_route, '/wc/store' ) ) {
+				return true;
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return false;
+	}
+}
+if ( ! function_exists( 'wmc_referer_is_checkout_page' ) ) {
+	/**
+	 * Whether the HTTP referer is the WooCommerce checkout page / checkout block.
+	 *
+	 * @return bool
+	 */
+	function wmc_referer_is_checkout_page() {
+		$referer = wp_get_referer();
+		if ( ! $referer ) {
+			$referer = wp_get_raw_referer();
+		}
+		if ( ! $referer ) {
+			return false;
+		}
+
+		if ( function_exists( 'wc_get_checkout_url' ) ) {
+			$checkout_path = wp_parse_url( wc_get_checkout_url(), PHP_URL_PATH );
+			$referer_path  = wp_parse_url( $referer, PHP_URL_PATH );
+			if ( $checkout_path && $referer_path && untrailingslashit( $referer_path ) === untrailingslashit( $checkout_path ) ) {
+				return true;
+			}
+		}
+
+		$post_id = url_to_postid( $referer );
+		if ( ! $post_id ) {
+			return false;
+		}
+
+		$post = get_post( $post_id );
+
+		return is_a( $post, 'WP_Post' ) && ( has_block( 'woocommerce/checkout', $post ) || has_shortcode( $post->post_content, 'woocommerce_checkout' ) );
+	}
+}
+if ( ! function_exists( 'wmc_get_store_api_request_route' ) ) {
+	/**
+	 * Resolve Store API route from WP_REST_Request when available; otherwise rest_route / URI fallback.
+	 *
+	 * @param WP_REST_Request|null $request Optional REST request.
+	 *
+	 * @return string
+	 */
+	function wmc_get_store_api_request_route( $request = null ) {
+		if ( $request instanceof WP_REST_Request ) {
+			$route = (string) $request->get_route();
+			if ( $route ) {
+				return $route;
+			}
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- REST route detection only.
+		if ( ! empty( $_REQUEST['rest_route'] ) ) {
+			$rest_route = sanitize_text_field( wp_unslash( $_REQUEST['rest_route'] ) );
+			if ( $rest_route ) {
+				return $rest_route;
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! empty( $_SERVER['REQUEST_URI'] ) ) {
+			return esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		}
+
+		return '';
+	}
+}
+if ( ! function_exists( 'wmc_store_api_route_has_endpoint' ) ) {
+	/**
+	 * Whether a Store API route contains a path endpoint segment (checkout|cart|batch).
+	 *
+	 * @param string $route    Route from WP_REST_Request::get_route() or fallback path.
+	 * @param string $endpoint Endpoint name without slashes.
+	 *
+	 * @return bool
+	 */
+	function wmc_store_api_route_has_endpoint( $route, $endpoint ) {
+		$route    = (string) $route;
+		$endpoint = sanitize_key( $endpoint );
+		if ( '' === $route || '' === $endpoint ) {
+			return false;
+		}
+
+		return (bool) preg_match(
+			'#/wc/store(?:/v\d+)?/' . preg_quote( $endpoint, '#' ) . '(?:/|$)#',
+			$route
+		);
+	}
+}
+if ( ! function_exists( 'wmc_is_store_api_checkout_payment_request' ) ) {
+	/**
+	 * Store API checkout payment context: /checkout routes, or /cart* while on checkout (referer / session flag).
+	 * Prefers WP_REST_Request::get_route() over raw REQUEST_URI / referer substring matching.
+	 * Mini-cart cart API without checkout intent returns false so browse currency is preserved.
+	 *
+	 * @param WP_REST_Request|null $request Optional REST request (batch sub-paths).
+	 *
+	 * @return bool
+	 */
+	function wmc_is_store_api_checkout_payment_request( $request = null ) {
+		$route = '';
+		if ( $request instanceof WP_REST_Request ) {
+			$route = (string) $request->get_route();
+			if ( $route && ! wmc_store_api_route_has_endpoint( $route, 'checkout' )
+				&& ! wmc_store_api_route_has_endpoint( $route, 'cart' )
+				&& ! wmc_store_api_route_has_endpoint( $route, 'batch' )
+				&& false === strpos( $route, '/wc/store' ) ) {
+				return false;
+			}
+		}
+
+		if ( ! $route ) {
+			if ( ! wmc_is_request_to_store_api() ) {
+				return false;
+			}
+			$route = wmc_get_store_api_request_route();
+		}
+
+		if ( wmc_store_api_route_has_endpoint( $route, 'checkout' ) ) {
+			return true;
+		}
+
+		$batch_has_cart = false;
+		if ( $request instanceof WP_REST_Request && wmc_store_api_route_has_endpoint( $route, 'batch' ) ) {
+			$requests = $request->get_param( 'requests' );
+			if ( is_array( $requests ) ) {
+				foreach ( $requests as $sub_request ) {
+					$path = is_array( $sub_request ) && ! empty( $sub_request['path'] ) ? (string) $sub_request['path'] : '';
+					if ( ! $path ) {
+						continue;
+					}
+					if ( wmc_store_api_route_has_endpoint( $path, 'checkout' ) ) {
+						return true;
+					}
+					if ( wmc_store_api_route_has_endpoint( $path, 'cart' ) ) {
+						$batch_has_cart = true;
+					}
+				}
+			}
+		}
+
+		if ( ! $batch_has_cart && ! wmc_store_api_route_has_endpoint( $route, 'cart' ) ) {
+			return false;
+		}
+
+		if ( function_exists( 'WC' ) && WC()->session && WC()->session->get( 'wmc_store_api_checkout_payment' ) ) {
+			return true;
+		}
+
+		return wmc_referer_is_checkout_page();
+	}
+}
+if ( ! function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) {
+	/**
+	 * Switch to default currency and recalculate cart totals for multi-pay OFF checkout payment.
+	 *
+	 * @param object|null $settings Data instance (free or pro).
+	 *
+	 * @return bool True when currency was switched or already default.
+	 */
+	function wmc_prepare_default_currency_for_checkout_payment( $settings = null ) {
+		if ( ! $settings ) {
+			$settings = WOOMULTI_CURRENCY_F_Data::get_ins();
+		}
+		if ( ! $settings || ! method_exists( $settings, 'get_enable_multi_payment' ) || $settings->get_enable_multi_payment() ) {
+			return false;
+		}
+
+		$default_currency = $settings->get_default_currency();
+		if ( ! $default_currency ) {
+			return false;
+		}
+
+		if ( $settings->get_current_currency() !== $default_currency ) {
+			$settings->set_current_currency( $default_currency, false );
+		}
+
+		if ( function_exists( 'WC' ) && WC()->cart ) {
+			WC()->cart->calculate_totals();
+		}
+
+		return true;
+	}
+}
+if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
+	/**
+	 * Rebuild priced order lines from the cart after cart totals were prepared in $currency.
+	 * Leaves custom item types (e.g. gift_card) untouched.
+	 *
+	 * @param WC_Order $order    Order to sync.
+	 * @param string   $currency Currency code already prepared for pricing.
+	 *
+	 * @return bool True when order lines were rebuilt.
+	 */
+	function wmc_resync_order_amounts_from_cart( $order, $currency ) {
+		if ( ! $order instanceof WC_Order || ! $currency || ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) {
+			return false;
+		}
+
+		if ( ! WC()->checkout() ) {
+			return false;
+		}
+
+		$priced_types = array( 'line_item', 'fee', 'shipping', 'coupon' );
+		if ( ! $order->get_items( $priced_types ) ) {
+			return false;
+		}
+
+		$checkout = WC()->checkout();
+		$cart     = WC()->cart;
+		$shipping_methods = WC()->session ? WC()->session->get( 'chosen_shipping_methods' ) : array();
+		$packages         = WC()->shipping() ? WC()->shipping()->get_packages() : array();
+
+		try {
+			$order->remove_order_items( 'line_item' );
+			$order->remove_order_items( 'fee' );
+			$order->remove_order_items( 'shipping' );
+			$order->remove_order_items( 'tax' );
+			$order->remove_order_items( 'coupon' );
+
+			$checkout->create_order_line_items( $order, $cart );
+			$checkout->create_order_fee_lines( $order, $cart );
+			$checkout->create_order_shipping_lines( $order, $shipping_methods, $packages );
+			$checkout->create_order_tax_lines( $order, $cart );
+			$checkout->create_order_coupon_lines( $order, $cart );
+
+			$order->set_currency( $currency );
+			$order->calculate_totals( true );
+		} catch ( Exception $e ) {
+			// Recover empty priced lines if recreate failed mid-way.
+			if ( ! $order->get_items( array( 'line_item' ) ) ) {
+				try {
+					$checkout->create_order_line_items( $order, $cart );
+					$checkout->create_order_fee_lines( $order, $cart );
+					$checkout->create_order_shipping_lines( $order, $shipping_methods, $packages );
+					$checkout->create_order_tax_lines( $order, $cart );
+					$checkout->create_order_coupon_lines( $order, $cart );
+					$order->set_currency( $currency );
+					$order->calculate_totals( true );
+				} catch ( Exception $recover_exception ) {
+					return false;
+				}
+			}
+
+			return false;
+		}
+
+		return true;
+	}
+}
 if ( ! function_exists( 'wmc_is_checkout_payment_context' ) ) {
 	/**
 	 * Checkout payment / totals request where multi-pay OFF must use the default currency.
-	 * Detects classic WC AJAX before WOOCOMMERCE_CHECKOUT exists (defined on template_redirect).
+	 * Detects classic WC AJAX before WOOCOMMERCE_CHECKOUT exists (defined on template_redirect),
+	 * and Store API checkout / checkout-scoped cart requests.
 	 *
 	 * @return bool
 	 */
@@ -128,7 +404,11 @@ if ( ! function_exists( 'wmc_is_checkout_payment_context' ) ) {
 			return true;
 		}
 
-		return defined( 'WOOCOMMERCE_CHECKOUT' ) && WOOCOMMERCE_CHECKOUT;
+		if ( defined( 'WOOCOMMERCE_CHECKOUT' ) && WOOCOMMERCE_CHECKOUT ) {
+			return true;
+		}
+
+		return wmc_is_store_api_checkout_payment_request();
 	}
 }
 if ( ! function_exists( 'wmc_get_price' ) ) {
@@ -517,6 +797,24 @@ if ( ! function_exists( 'wmc_parse_conditional_array_args' ) ) {
 		}
 
 		return $items;
+	}
+}
+
+if ( ! function_exists( 'wmc_frontend_ignore_nonce_verify' ) ) {
+	/**
+	 * Whether frontend AJAX should skip nonce verification.
+	 * Default true when wmc_enable_cache_compatible_frontend resolves to 1
+	 * (Use cache plugin).
+	 *
+	 * @return bool True = skip nonce verify.
+	 */
+	function wmc_frontend_ignore_nonce_verify() {
+		$cache_compatible_mode = apply_filters(
+			'wmc_enable_cache_compatible_frontend',
+			WOOMULTI_CURRENCY_F_Data::get_ins()->get_param( 'cache_compatible' )
+		);
+
+		return (bool) apply_filters( 'wmc_frontend_ignore_nonce_verify', 1 === (int) $cache_compatible_mode );
 	}
 }
 

@@ -53,6 +53,176 @@ jQuery(document).ready(function ($) {
             });
         },
 
+        // Called from cacheCompatible() success in this file. User request: fix Approximate/cache HTML AJAX on product blocks.
+        // Reads AJAX approximates[] / current_currency; writes DOM approximate on product blocks; invalidates wc/store stores.
+        collectProductBlockProductIds() {
+            const pids = [];
+            const pushId = (value) => {
+                const id = parseInt(value, 10);
+                if (id > 0) {
+                    pids.push(id);
+                }
+            };
+
+            $('.wc-block-grid__product [data-product_id], .wc-block-grid__product [data-product-id]').each(function () {
+                pushId($(this).attr('data-product_id') || $(this).attr('data-product-id') || $(this).data('product_id') || $(this).data('product-id'));
+            });
+
+            $('[data-wp-context*="productId"]').each(function () {
+                try {
+                    const ctx = JSON.parse(this.getAttribute('data-wp-context') || '{}');
+                    pushId(ctx.productId || ctx.product_id);
+                } catch (e) {
+                    // Ignore invalid context JSON.
+                }
+            });
+
+            if ($('body').hasClass('single-product') && $('.wp-block-woocommerce-product-price, .wc-block-components-product-price').length) {
+                const $form = $('form.cart').first();
+                pushId($form.data('product_id') || $form.find('[name="add-to-cart"]').val());
+            }
+
+            return pids;
+        },
+
+        refreshWooProductBlockStores() {
+            if (window.wmcBlocksIntegration && typeof window.wmcBlocksIntegration.notifyCurrencyChanged === 'function') {
+                return !!window.wmcBlocksIntegration.notifyCurrencyChanged();
+            }
+            if (!window.wp || !window.wp.data || typeof window.wp.data.dispatch !== 'function') {
+                return false;
+            }
+            let refreshed = false;
+            try {
+                const cartStore = window.wp.data.dispatch('wc/store/cart');
+                if (cartStore && typeof cartStore.invalidateResolutionForStore === 'function') {
+                    cartStore.invalidateResolutionForStore();
+                    refreshed = true;
+                }
+            } catch (e) {
+                // Store may be unavailable on pages without cart blocks.
+            }
+            try {
+                const collectionsStore = window.wp.data.dispatch('wc/store/collections');
+                if (collectionsStore && typeof collectionsStore.invalidateResolutionForStore === 'function') {
+                    collectionsStore.invalidateResolutionForStore();
+                    refreshed = true;
+                }
+            } catch (e) {
+                // Store may be unavailable on pages without product blocks.
+            }
+            return refreshed;
+        },
+
+        findProductBlockPriceTargets(productId) {
+            const id = String(productId);
+            const nodes = [];
+
+            $('.wc-block-grid__product').each(function () {
+                const $card = $(this);
+                const pid = $card.find('[data-product_id]').first().attr('data-product_id')
+                    || $card.find('[data-product-id]').first().attr('data-product-id')
+                    || $card.find('a.add_to_cart_button').data('product_id');
+                if (String(pid) !== id) {
+                    return;
+                }
+                const priceNode = $card.find('.wc-block-grid__product-price, .wc-block-components-product-price, .price').get(0);
+                if (priceNode) {
+                    nodes.push(priceNode);
+                }
+            });
+
+            $('[data-wp-context*="productId"]').each(function () {
+                let ctx;
+                try {
+                    ctx = JSON.parse(this.getAttribute('data-wp-context') || '{}');
+                } catch (e) {
+                    return;
+                }
+                if (String(ctx.productId || ctx.product_id || '') !== id) {
+                    return;
+                }
+                const priceNode = $(this).find('.wc-block-components-product-price, .wc-block-product-price, .price').addBack('.wc-block-components-product-price').get(0);
+                if (priceNode) {
+                    nodes.push(priceNode);
+                }
+            });
+
+            if ($('body').hasClass('single-product')) {
+                const $form = $('form.cart').first();
+                const singleId = $form.data('product_id') || $form.find('[name="add-to-cart"]').val();
+                if (String(singleId) === id) {
+                    $('.wp-block-woocommerce-product-price .wc-block-components-product-price, .wp-block-woocommerce-product-price').each(function () {
+                        nodes.push(this);
+                    });
+                }
+            }
+
+            return $(nodes);
+        },
+
+        applyApproximateToProductBlocks(approximates, prices) {
+            if (!approximates || typeof approximates !== 'object') {
+                return;
+            }
+            const priceMap = prices && typeof prices === 'object' ? prices : {};
+            const apply = () => {
+                Object.keys(approximates).forEach((productId) => {
+                    const html = approximates[productId];
+                    if (!html) {
+                        return;
+                    }
+                    const priceHtml = priceMap[productId] ? String(priceMap[productId]) : '';
+                    const prepend = priceHtml.indexOf(html) === 0;
+                    this.findProductBlockPriceTargets(productId).each(function () {
+                        const $price = $(this);
+                        $price.find('.wmc-approximately').remove();
+                        if (prepend) {
+                            $price.prepend(html);
+                        } else {
+                            $price.append(html);
+                        }
+                    });
+                });
+            };
+            apply();
+            // Re-apply after Blocks collections may re-render from Store API refetch.
+            [150, 500, 1200, 2500].forEach((ms) => {
+                window.setTimeout(apply, ms);
+            });
+            if (window.wp && window.wp.data && typeof window.wp.data.subscribe === 'function') {
+                let ticks = 0;
+                const unsubscribe = window.wp.data.subscribe(() => {
+                    apply();
+                    ticks++;
+                    if (ticks >= 8) {
+                        unsubscribe();
+                    }
+                });
+                window.setTimeout(() => {
+                    try {
+                        unsubscribe();
+                    } catch (e) {
+                        // Unsubscribe may already have run.
+                    }
+                }, 3000);
+            }
+        },
+
+        syncProductBlocksAfterCacheAjax(data) {
+            data = data || {};
+            const currencyChanged = !!(data.current_currency && data.current_currency !== wooMultiCurrencyParams.current_currency);
+            if (currencyChanged) {
+                this.refreshWooProductBlockStores();
+            }
+            if (data.approximates && typeof data.approximates === 'object' && Object.keys(data.approximates).length) {
+                this.applyApproximateToProductBlocks(data.approximates, data.prices);
+            }
+            if (currencyChanged && data.current_currency) {
+                wooMultiCurrencyParams.current_currency = data.current_currency;
+            }
+        },
+
         cacheCompatible() {
             if (wooMultiCurrencyParams.enableCacheCompatible === '1') {
 
@@ -70,6 +240,8 @@ jQuery(document).ready(function ($) {
                         }
                     });
                 }
+
+                pids = pids.concat(this.collectProductBlockProductIds());
 
                 let variationCache = $('.variations_form');
                 if (variationCache.length) {
@@ -179,6 +351,8 @@ jQuery(document).ready(function ($) {
                                     $(`.wmc-cache-value[data-price="${exSc[i]['price']}"][data-product_id="${exSc[i]['product_id']}"][data-keep_format="${exSc[i]['keep_format']}"][data-original_price="${exSc[i]['original_price']}"][data-currency="${exSc[i]['currency']}"]`).replaceWith(exSc[i]['shortcode']);
                                 }
                             }
+                            // Product blocks: invalidate collections + inject approximate; classic .wmc-cache-pid path above unchanged.
+                            woo_multi_currency.syncProductBlocksAfterCacheAjax(res.data);
                             jQuery(document.body).trigger("wmc_cache_compatible_finish", [res.data]);
                         }
                     }

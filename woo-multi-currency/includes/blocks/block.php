@@ -150,13 +150,11 @@ class WOOMULTI_CURRENCY_Block {
 			);
 			wp_localize_script( 'woo-multi-currency-switcher', '_woocommerce_multi_currency_params', $params );
 
-			$cache_nonce_check = is_plugin_active( 'litespeed-cache/litespeed-cache.php' );
 			// Also localize main script to ensure params are available
 			$woo_params = array(
 				'enableCacheCompatible' => apply_filters( 'wmc_enable_cache_compatible_frontend', $settings->get_param( 'cache_compatible' ) ),
 				'ajaxUrl'               => admin_url( 'admin-ajax.php' ),
 				'nonce'                 => wp_create_nonce( 'wmc_currency_nonce' ),
-				'cache_nonce'           => apply_filters( 'wmc_frontend_ignore_nonce_verify', $cache_nonce_check ),
 				'switchByJS'            => 0,
 				'extra_params'          => apply_filters( 'wmc_frontend_extra_params', array() ),
 				'current_currency'      => $settings->get_current_currency(),

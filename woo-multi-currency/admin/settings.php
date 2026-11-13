@@ -329,7 +329,7 @@ class WOOMULTI_CURRENCY_F_Admin_Settings {
                                            name="<?php echo esc_attr( self::set_field( 'loading_price_mask' ) ) ?>"/>
                                     <label></label>
                                 </div>
-                                <p class="description"><?php esc_html_e( 'Add loading layer when loading price via AJAX', 'woo-multi-currency' );//Now It is not compatible with Caching plugins.?></p>
+                                <p class="description"><?php esc_html_e( 'Add loading layer when loading price via AJAX', 'woo-multi-currency' );?></p>
                             </td>
                         </tr>
                         <tr>

@@ -34,6 +34,8 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 
 	/**
 	 * When Pay in many currencies is off, order currency must match default (totals currency).
+	 * If the order already has priced lines built in another currency, rebuild amounts from cart
+	 * after switching to default — do not only relabel the currency code.
 	 *
 	 * @param WC_Order $order Order being created or updated.
 	 */
@@ -45,11 +47,30 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 		if ( ! $default_currency ) {
 			return;
 		}
-		if ( $this->settings->get_current_currency() !== $default_currency ) {
+
+		// Capture mismatch before prepare() changes the in-request pricing currency.
+		$needs_amount_sync = (
+			$order->get_currency() !== $default_currency
+			|| $this->settings->get_current_currency() !== $default_currency
+		);
+
+		if ( function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) {
+			wmc_prepare_default_currency_for_checkout_payment( $this->settings );
+		} elseif ( $this->settings->get_current_currency() !== $default_currency ) {
 			$this->settings->set_current_currency( $default_currency, false );
+			if ( function_exists( 'WC' ) && WC()->cart ) {
+				WC()->cart->calculate_totals();
+			}
 		}
+
 		if ( $order->get_currency() !== $default_currency ) {
 			$order->set_currency( $default_currency );
+		}
+
+		// Classic create_order: lines are copied from cart after this hook — prepare is enough.
+		// Store API draft orders already have lines — sync currency and amounts together.
+		if ( $needs_amount_sync && function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
+			wmc_resync_order_amounts_from_cart( $order, $default_currency );
 		}
 	}
 
@@ -60,6 +81,9 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 	 * @param WP_REST_Request $request Request object.
 	 */
 	public function store_api_checkout_update_order_from_request( $order, $request ) {
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'wmc_store_api_checkout_payment', 1 );
+		}
 		$this->enforce_default_order_currency( $order );
 	}
 

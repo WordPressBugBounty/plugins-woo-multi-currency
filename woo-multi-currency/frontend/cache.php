@@ -79,7 +79,8 @@ class WOOMULTI_CURRENCY_F_Frontend_Cache {
 	}
 
 	public function get_products_price() {
-		if ( isset( $_REQUEST['_woo_multi_currency_nonce'] ) && ! check_ajax_referer( 'wmc_currency_nonce', '_woo_multi_currency_nonce' ) ) {
+		if ( ! wmc_frontend_ignore_nonce_verify()
+			&& ! check_ajax_referer( 'wmc_currency_nonce', '_woo_multi_currency_nonce', false ) ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'Nonce invalid', 'woo-multi-currency' ) ) );
 		}
 		do_action( 'wmc_get_products_price_ajax_handle_before' );
@@ -122,6 +123,11 @@ class WOOMULTI_CURRENCY_F_Frontend_Cache {
 					$result['prices'][ $pid ] = '<span class="price">' . $product->get_price_html() . '</span>';
 				} else {
 					$result['prices'][ $pid ] = $product->get_price_html();
+				}
+				// Additive only: callers are cacheCompatible() JS reading res.data.approximates; classic prices[] unchanged.
+				$approximate_html = $this->extract_approximate_from_price_html( $result['prices'][ $pid ] );
+				if ( '' !== $approximate_html ) {
+					$result['approximates'][ $pid ] = $approximate_html;
 				}
 			}
 			remove_filter( 'wc_price_args', array( $this, 'change_price_format_by_specific_currency' ), PHP_INT_MAX );
@@ -205,5 +211,23 @@ class WOOMULTI_CURRENCY_F_Frontend_Cache {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Extract approximate markup already present in price HTML (classic flow unchanged).
+	 *
+	 * @param string $price_html Price HTML from get_price_html().
+	 *
+	 * @return string
+	 */
+	protected function extract_approximate_from_price_html( $price_html ) {
+		if ( ! is_string( $price_html ) || '' === $price_html ) {
+			return '';
+		}
+		if ( preg_match( '/<span[^>]*\bclass=(["\'])[^"\']*\bwmc-approximately\b[^"\']*\1[^>]*>.*?<\/span>/s', $price_html, $match ) ) {
+			return $match[0];
+		}
+
+		return '';
 	}
 }

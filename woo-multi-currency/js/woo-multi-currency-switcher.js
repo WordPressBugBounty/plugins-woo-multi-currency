@@ -23,6 +23,9 @@ var woocommerce_multi_currency_switcher = {
 							} else {
 								sessionStorage.removeItem(wc_cart_fragments_params.fragment_name);
 							}
+							if (window.wmcBlocksIntegration && typeof window.wmcBlocksIntegration.notifyCurrencyChanged === 'function') {
+								window.wmcBlocksIntegration.notifyCurrencyChanged();
+							}
 							jQuery.when(jQuery('body').trigger("wc_fragment_refresh")).done(function () {
 								location.reload();
 							});
@@ -36,6 +39,9 @@ var woocommerce_multi_currency_switcher = {
 					if (typeof wc_cart_fragments_params === 'undefined' || wc_cart_fragments_params === null) {
 					} else {
 						sessionStorage.removeItem(wc_cart_fragments_params.fragment_name);
+					}
+					if (window.wmcBlocksIntegration && typeof window.wmcBlocksIntegration.notifyCurrencyChanged === 'function') {
+						window.wmcBlocksIntegration.notifyCurrencyChanged();
 					}
 					jQuery.when(jQuery('body').trigger("wc_fragment_refresh")).done(function () {
 						location.reload();

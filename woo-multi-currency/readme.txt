@@ -4,12 +4,12 @@ Donate link: https://www.villatheme.com/donate
 Tags: ecommerce, multi currency for woo, woocommerce, woocommerce currency switcher, woocommerce multi currency
 Requires at least: 6.0
 Tested up to: 7.1
-WC tested up to: 11.2
+WC tested up to: 11.3
 Requires PHP: 7.4
 WC requires at least: 7.0
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: 2.2.21
+Stable tag: trunk
 
 Show multi-currency pricing and dual-currency display, accept multi-currency payment, support IP detection, custom/global rate, fixed price and more
 
@@ -233,6 +233,16 @@ Check screenshots at https://villatheme.com/woo-multi-currency/ or https://villa
 3. Currency selector widgets using shortcode
 
 == Changelog ==
+
+2026.11.13 - version 2.2.22
+- Fixed: When Pay in many currencies is disabled, WooCommerce Blocks / Store API checkout uses default currency for totals and payments, not only the order currency code
+- Fixed: Store API cart requests during block checkout recalculate cart totals in the default currency without affecting mini-cart or browse pricing in the visitor currency
+- Fixed: When Pay in many currencies is disabled, enforce_default_order_currency rebuilds order line amounts from the cart in the default currency instead of only relabelling the order currency
+- Fixed: Store API checkout payment detection prefers WP_REST_Request route path segments over raw REQUEST_URI / rest_route / Referer substring matching
+- Updated: Cache-compatible AJAX and approximate price now refresh WooCommerce product blocks (Product Collection / All Products / Product Price) via wc/store/collections invalidation and approximate markup injection
+- Updated: Custom symbol with #PRICE# (e.g. US #PRICE# $) now formats correctly on WC Cart/Checkout Blocks via Store API CurrencyFormatter and response rewrite
+- Updated: Store API checkout payment detection for wmc_get_price() and currency symbols when Pay in many currencies is disabled
+- Updated: Register WooCommerce Blocks IntegrationInterface for Cart, Checkout, and Mini Cart (Blocks-native script + read-only currency metadata; Store API currency behavior unchanged)
 
 2026.11.06 - version 2.2.21
 - Fixed: Validate currency cookie and set_current_currency against configured currencies to prevent unauthenticated zero-price conversion

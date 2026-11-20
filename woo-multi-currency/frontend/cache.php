@@ -152,12 +152,12 @@ class WOOMULTI_CURRENCY_F_Frontend_Cache {
 					$dropdown_icon = isset( $shortcode['dropdown_icon'] ) ? sanitize_text_field( $shortcode['dropdown_icon'] ) : '';
 					$custom_format = isset( $shortcode['custom_format'] ) ? absint( $shortcode['custom_format'] ) : '';
 					if ( $flag_size ) {
-						$flag_size = "flag_size='{$flag_size}'";
+						$flag_size_attr = "flag_size='" . esc_attr( (string) $flag_size ) . "'";
 					}
 					if ( ! in_array( $dropdown_icon, array( 'arrow', 'triangle' ), true ) ) {
 						$dropdown_icon = '';
 					}
-					$result['shortcodes'][] = do_shortcode( "[woo_multi_currency_" . esc_attr( $sc_layout ) . " {$flag_size} dropdown_icon='{$dropdown_icon}' custom_format='{$custom_format}']" );
+					$result['shortcodes'][] = do_shortcode( "[woo_multi_currency_" . esc_attr( $sc_layout ) . " {$flag_size_attr} dropdown_icon='" . esc_attr( $dropdown_icon ) . "' custom_format='" . esc_attr( (string) $custom_format ) . "']" );
 				} else {
 					$result['shortcodes'][] = do_shortcode( '[woo_multi_currency]' );
 				}

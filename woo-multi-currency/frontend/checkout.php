@@ -25,6 +25,14 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 				$this,
 				'store_api_checkout_update_order_from_request'
 			), 10, 2 );
+			add_action( 'woocommerce_store_api_checkout_order_processed', array(
+				$this,
+				'enforce_default_order_currency'
+			), 10, 1 );
+			add_action( 'woocommerce_store_api_cart_update_order_from_request', array(
+				$this,
+				'store_api_cart_update_order_from_request'
+			), 10, 2 );
 
 			//Set order currency correctly
 			add_filter( 'woocommerce_paypal_args', array( $this, 'woocommerce_paypal_args' ), 10, 2 );
@@ -84,6 +92,38 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 		if ( function_exists( 'WC' ) && WC()->session ) {
 			WC()->session->set( 'wmc_store_api_checkout_payment', 1 );
 		}
+		$this->enforce_default_order_currency( $order );
+		do_action( 'wmc_store_api_checkout_update_order_currency', $order, $request );
+	}
+
+	/**
+	 * When a draft order is synced from a Store API cart route during checkout payment,
+	 * enforce default currency without relying only on route-string detection.
+	 *
+	 * @param WC_Order             $order   Draft order.
+	 * @param WP_REST_Request|null $request Request.
+	 *
+	 * @return void
+	 */
+	public function store_api_cart_update_order_from_request( $order, $request = null ) {
+		if ( $this->settings->get_enable_multi_payment() || ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$from_checkout = false;
+		if ( function_exists( 'WC' ) && WC()->session && WC()->session->get( 'wmc_store_api_checkout_payment' ) ) {
+			$from_checkout = true;
+		} elseif ( $request instanceof WP_REST_Request && function_exists( 'wmc_is_store_api_checkout_payment_request' ) ) {
+			$from_checkout = wmc_is_store_api_checkout_payment_request( $request );
+		}
+
+		$from_checkout = (bool) apply_filters( 'wmc_store_api_cart_update_order_is_checkout', $from_checkout, $order, $request );
+		do_action( 'wmc_store_api_cart_update_order_checkout_checked', $from_checkout, $order, $request );
+
+		if ( ! $from_checkout ) {
+			return;
+		}
+
 		$this->enforce_default_order_currency( $order );
 	}
 

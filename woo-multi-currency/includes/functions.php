@@ -114,14 +114,14 @@ if ( ! function_exists( 'wmc_is_request_to_store_api' ) ) {
 		if ( ! empty( $_SERVER['REQUEST_URI'] ) ) {
 			$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
 		}
-		if ( $request_uri && false !== strpos( $request_uri, '/wc/store' ) ) {
+		if ( $request_uri && false !== stripos( $request_uri, '/wc/store' ) ) {
 			return true;
 		}
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- REST route detection only.
 		if ( ! empty( $_REQUEST['rest_route'] ) ) {
 			$rest_route = sanitize_text_field( wp_unslash( $_REQUEST['rest_route'] ) );
-			if ( false !== strpos( $rest_route, '/wc/store' ) ) {
+			if ( false !== stripos( $rest_route, '/wc/store' ) ) {
 				return true;
 			}
 		}
@@ -211,10 +211,14 @@ if ( ! function_exists( 'wmc_store_api_route_has_endpoint' ) ) {
 			return false;
 		}
 
-		return (bool) preg_match(
-			'#/wc/store(?:/v\d+)?/' . preg_quote( $endpoint, '#' ) . '(?:/|$)#',
+		$matched = (bool) preg_match(
+			'#/wc/store(?:/v\d+)?/' . preg_quote( $endpoint, '#' ) . '(?:/|$)#i',
 			$route
 		);
+		$matched = (bool) apply_filters( 'wmc_store_api_route_has_endpoint', $matched, $route, $endpoint );
+		do_action( 'wmc_store_api_route_has_endpoint_checked', $matched, $route, $endpoint );
+
+		return $matched;
 	}
 }
 if ( ! function_exists( 'wmc_is_store_api_checkout_payment_request' ) ) {
@@ -234,7 +238,7 @@ if ( ! function_exists( 'wmc_is_store_api_checkout_payment_request' ) ) {
 			if ( $route && ! wmc_store_api_route_has_endpoint( $route, 'checkout' )
 				&& ! wmc_store_api_route_has_endpoint( $route, 'cart' )
 				&& ! wmc_store_api_route_has_endpoint( $route, 'batch' )
-				&& false === strpos( $route, '/wc/store' ) ) {
+				&& false === stripos( $route, '/wc/store' ) ) {
 				return false;
 			}
 		}

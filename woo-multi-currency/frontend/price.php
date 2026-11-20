@@ -738,8 +738,9 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 			return $price;
 		}
 		$product_id = $product->get_id();
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
-			return $this->price[ $product_id ][ $price ];
+		$cache_key  = $this->get_price_cache_key( $price );
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 		$changes = $product->get_changes();
 
@@ -772,8 +773,9 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 			return $price;
 		}
 		$product_id = $product->get_id();
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
-			return $this->price[ $product_id ][ $price ];
+		$cache_key  = $this->get_price_cache_key( $price );
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 		$changes = $product->get_changes();
 
@@ -805,9 +807,10 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 		}
 
 		$product_id = $product->get_id();
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
+		$cache_key  = $this->get_price_cache_key( $price );
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
 
-			return $this->price[ $product_id ][ $price ];
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 		$changes = $product->get_changes();
 
@@ -857,10 +860,11 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 		}
 
 		$product_id = $product->get_id();
+		$cache_key  = $this->get_price_cache_key( $price );
 
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
 
-			return $this->price[ $product_id ][ $price ];
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 
 		$changes = $product->get_changes();
@@ -918,8 +922,9 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 			return $price;
 		}
 		$product_id = $product->get_id();
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
-			return $this->price[ $product_id ][ $price ];
+		$cache_key  = $this->get_price_cache_key( $price );
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 		$changes = $product->get_changes();
 
@@ -947,8 +952,9 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 			return $price;
 		}
 		$product_id = $product->get_id();
-		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $price ] ) ) {
-			return $this->price[ $product_id ][ $price ];
+		$cache_key  = $this->get_price_cache_key( $price );
+		if ( ! wp_doing_ajax() && isset( $this->price[ $product_id ][ $cache_key ] ) ) {
+			return $this->price[ $product_id ][ $cache_key ];
 		}
 		$changes = $product->get_changes();
 
@@ -964,6 +970,22 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 		}
 
 		return $this->set_cache( wmc_get_price( $price ), $product_id, $price );
+	}
+
+	/**
+	 * Per-request price memo key: current currency + source price.
+	 *
+	 * @param mixed $source_price Raw product price used as cache source.
+	 *
+	 * @return string
+	 */
+	protected function get_price_cache_key( $source_price ) {
+		$currency  = self::$settings->get_current_currency();
+		$cache_key = $currency . '|' . (string) $source_price;
+		$cache_key = (string) apply_filters( 'wmc_price_cache_key', $cache_key, $source_price, $currency );
+		do_action( 'wmc_price_cache_key_resolved', $cache_key, $source_price, $currency );
+
+		return $cache_key;
 	}
 
 	/**Set price to global. It will help more speedy.
@@ -994,10 +1016,14 @@ class WOOMULTI_CURRENCY_F_Frontend_Price {
 			$price = WOOMULTI_CURRENCY_F_Data::convert_price_to_float( $price, $args );
 		}
 		if ( $price && $id && $key ) {
+			$cache_key = $this->get_price_cache_key( $key );
 			/*Default decimal is "."*/
-			$this->price[ $id ][ $key ] = (float)str_replace( ',', '.', $price );
+			$cached = (float) str_replace( ',', '.', $price );
+			$cached = (float) apply_filters( 'wmc_price_cache_value', $cached, $id, $cache_key, $key );
+			$this->price[ $id ][ $cache_key ] = $cached;
+			do_action( 'wmc_price_cache_set', $cached, $id, $cache_key, $key );
 
-			return $this->price[ $id ][ $key ];
+			return $this->price[ $id ][ $cache_key ];
 		} else {
 			return $price;
 		}

@@ -234,6 +234,12 @@ Check screenshots at https://villatheme.com/woo-multi-currency/ or https://villa
 
 == Changelog ==
 
+2026.11.20 - version 2.2.23
+- Fixed: Store API route endpoint matching is case-insensitive so checkout/cart/batch paths are recognised regardless of casing
+- Fixed: Product price memo keys include the current currency so converted prices are not reused after a mid-request currency switch
+- Updated: Enforce default currency on Store API checkout hooks and before cart totals via checkout session flag, not only route-string matching
+
+
 2026.11.13 - version 2.2.22
 - Fixed: When Pay in many currencies is disabled, WooCommerce Blocks / Store API checkout uses default currency for totals and payments, not only the order currency code
 - Fixed: Store API cart requests during block checkout recalculate cart totals in the default currency without affecting mini-cart or browse pricing in the visitor currency

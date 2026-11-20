@@ -20,6 +20,11 @@ class WOOMULTI_CURRENCY_F_Plugin_Wc_Block {
 	 */
 	protected static $formatter_registered = false;
 
+	/**
+	 * @var bool
+	 */
+	protected static $switching_before_totals = false;
+
 	public function __construct() {
 		self::$settings = WOOMULTI_CURRENCY_F_Data::get_ins();
 		if ( ! self::$settings->get_enable() ) {
@@ -29,6 +34,8 @@ class WOOMULTI_CURRENCY_F_Plugin_Wc_Block {
 		add_action( 'woocommerce_blocks_cart_enqueue_data', array( $this, 'maybe_clear_checkout_payment_session' ), 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_clear_checkout_payment_session_off_checkout' ), 1 );
 		add_filter( 'rest_pre_dispatch', array( $this, 'maybe_use_default_currency_on_store_api' ), 1, 3 );
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'prepare_default_currency_on_store_api_checkout' ), 1, 2 );
+		add_action( 'woocommerce_before_calculate_totals', array( $this, 'maybe_switch_default_currency_before_totals' ), 1 );
 		add_action( 'init', array( $this, 'register_store_api_currency_formatter' ), 20 );
 		add_action( 'rest_api_init', array( $this, 'register_store_api_currency_formatter' ), 1 );
 		add_action( 'woocommerce_blocks_loaded', array( $this, 'register_store_api_currency_formatter' ), 20 );
@@ -138,11 +145,67 @@ class WOOMULTI_CURRENCY_F_Plugin_Wc_Block {
 		if ( ! function_exists( 'wmc_is_store_api_checkout_payment_request' ) || ! wmc_is_store_api_checkout_payment_request( $request ) ) {
 			return $result;
 		}
-		if ( function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) {
-			wmc_prepare_default_currency_for_checkout_payment( self::$settings );
-		}
+		$this->prepare_default_currency_on_store_api_checkout( null, $request );
 
 		return $result;
+	}
+
+	/**
+	 * Named Store API checkout hook: enforce default currency before order totals continue.
+	 * Does not depend on route-string matching.
+	 *
+	 * @param WC_Order|null        $order   Order when fired from checkout update; null from REST pre-dispatch.
+	 * @param WP_REST_Request|null $request Request object.
+	 *
+	 * @return void
+	 */
+	public function prepare_default_currency_on_store_api_checkout( $order = null, $request = null ) {
+
+		if ( self::$settings->get_enable_multi_payment() ) {
+			return;
+		}
+
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'wmc_store_api_checkout_payment', 1 );
+		}
+		$prepared = wmc_prepare_default_currency_for_checkout_payment( self::$settings );
+		$prepared = (bool) apply_filters( 'wmc_prepare_default_currency_on_store_api_checkout', $prepared, self::$settings, $order, $request );
+		do_action( 'wmc_prepared_default_currency_on_store_api_checkout', $prepared, self::$settings, $order, $request );
+	}
+
+	/**
+	 * Before cart totals: if Blocks checkout marked payment context, switch to default currency.
+	 * Uses the session flag (set on checkout hooks/enqueue), not fragile route-string matching.
+	 * Does not call calculate_totals() — already inside that flow.
+	 *
+	 * @param WC_Cart $cart Cart.
+	 *
+	 * @return void
+	 */
+	public function maybe_switch_default_currency_before_totals( $cart ) {
+
+		if ( self::$switching_before_totals || self::$settings->get_enable_multi_payment() ) {
+			return;
+		}
+		if ( ! function_exists( 'WC' ) || ! WC()->session || ! WC()->session->get( 'wmc_store_api_checkout_payment' ) ) {
+			return;
+		}
+
+		$default_currency = self::$settings->get_default_currency();
+		if ( ! $default_currency || self::$settings->get_current_currency() === $default_currency ) {
+			return;
+		}
+
+		$should_switch = (bool) apply_filters( 'wmc_switch_default_currency_before_totals', true, $default_currency, self::$settings );
+		if ( ! $should_switch ) {
+			return;
+		}
+
+		self::$switching_before_totals = true;
+		self::$settings->set_current_currency( $default_currency, false );
+		self::$switching_before_totals = false;
+
+		do_action( 'wmc_switched_default_currency_before_totals', $default_currency, self::$settings );
 	}
 
 	/**
@@ -234,7 +297,7 @@ class WOOMULTI_CURRENCY_F_Plugin_Wc_Block {
 	 */
 	protected function is_store_api_request( $request ) {
 		$route = $request->get_route();
-		if ( is_string( $route ) && false !== strpos( $route, '/wc/store' ) ) {
+		if ( is_string( $route ) && false !== stripos( $route, '/wc/store' ) ) {
 			return true;
 		}
 

@@ -235,6 +235,13 @@ class WOOMULTI_CURRENCY_Block {
 
 		// Ensure frontend assets are loaded
 		$this->ensure_frontend_assets();
+		$shortcodes_list = $this->settings->get_list_shortcodes();
+		if ( ! is_array( $shortcodes_list ) || ! array_key_exists( $layout, $shortcodes_list ) ) {
+			$layout = '';
+		}
+		if ( ! in_array( $direction, array( 'top', 'bottom' ), true ) ) {
+			$direction = 'bottom';
+		}
 
 		// Build shortcode
 		$shortcode_atts = array();
@@ -252,8 +259,10 @@ class WOOMULTI_CURRENCY_Block {
 		}
 
 		$shortcode = '[woo_multi_currency' . implode( ' ', $shortcode_atts ) . ']';
+		$shortcode = apply_filters( 'wmc_block_preview_shortcode', $shortcode, $layout, $flag_size, $direction, $params );
 
 		$html = do_shortcode( $shortcode );
+		do_action( 'wmc_block_preview_rendered', $html, $shortcode, $params );
 
 		// Get enqueued assets URLs
 		$assets = $this->get_enqueued_assets();
@@ -348,24 +357,39 @@ class WOOMULTI_CURRENCY_Block {
 		// Ensure frontend assets are loaded for proper rendering
 		$this->ensure_frontend_assets();
 
+		$layout    = isset( $attributes['layout'] ) ? sanitize_text_field( $attributes['layout'] ) : '';
+		$flag_size = isset( $attributes['flagSize'] ) ? floatval( $attributes['flagSize'] ) : 0.6;
+		$direction = isset( $attributes['direction'] ) ? sanitize_text_field( $attributes['direction'] ) : 'bottom';
+
+		$shortcodes_list = $this->settings->get_list_shortcodes();
+		if ( ! is_array( $shortcodes_list ) || ! array_key_exists( $layout, $shortcodes_list ) ) {
+			$layout = '';
+		}
+		if ( ! in_array( $direction, array( 'top', 'bottom' ), true ) ) {
+			$direction = 'bottom';
+		}
+
 		// Build shortcode attributes
 		$shortcode_atts = array();
 
-		if ( ! empty( $attributes['layout'] ) ) {
-			$shortcode_atts[] = '_' . $attributes['layout'];
+		if ( ! empty( $layout ) ) {
+			$shortcode_atts[] = '_' . $layout;
 		}
 
-		if ( ! empty( $attributes['flagSize'] ) && $attributes['flagSize'] != 0.6 ) {
-			$shortcode_atts[] = 'flag_size=' . $attributes['flagSize'];
+		if ( ! empty( $flag_size ) && $flag_size != 0.6 ) {
+			$shortcode_atts[] = 'flag_size=' . $flag_size;
 		}
 
-		if ( ! empty( $attributes['direction'] ) && $attributes['direction'] !== 'bottom' ) {
-			$shortcode_atts[] = 'direction=' . $attributes['direction'];
+		if ( ! empty( $direction ) && $direction !== 'bottom' ) {
+			$shortcode_atts[] = 'direction=' . $direction;
 		}
 
 		$shortcode = '[woo_multi_currency' . implode( ' ', $shortcode_atts ) . ']';
+		$shortcode = apply_filters( 'wmc_block_render_shortcode', $shortcode, $layout, $flag_size, $direction, $attributes );
+		$html      = do_shortcode( $shortcode );
+		do_action( 'wmc_block_rendered', $html, $shortcode, $attributes );
 
-		return do_shortcode( $shortcode );
+		return $html;
 	}
 }
 

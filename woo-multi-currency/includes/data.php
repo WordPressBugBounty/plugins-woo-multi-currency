@@ -1114,7 +1114,12 @@ class WOOMULTI_CURRENCY_F_Data {
 	public function set_current_currency( $currency_code, $checkout = true ) {
 		if ( ! empty( $_SERVER['HTTP_ACCEPT'] ) ) {
 			if ( strpos( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ) ), 'text/css' ) !== false ) {
-				return;
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Place-order detection only; WooCommerce verifies checkout nonce.
+				$is_place_order = isset( $_POST['woocommerce_checkout_place_order'] );
+				// Place-order with multi-pay off must still switch to the default currency.
+				if ( ! ( $is_place_order && ! $this->get_enable_multi_payment() ) ) {
+					return;
+				}
 			}
 		}
 		if ( $currency_code ) {

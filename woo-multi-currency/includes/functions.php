@@ -145,22 +145,32 @@ if ( ! function_exists( 'wmc_referer_is_checkout_page' ) ) {
 			return false;
 		}
 
-		if ( function_exists( 'wc_get_checkout_url' ) ) {
-			$checkout_path = wp_parse_url( wc_get_checkout_url(), PHP_URL_PATH );
-			$referer_path  = wp_parse_url( $referer, PHP_URL_PATH );
-			if ( $checkout_path && $referer_path && untrailingslashit( $referer_path ) === untrailingslashit( $checkout_path ) ) {
-				return true;
+		$is_checkout = false;
+		global $wp_rewrite;
+		// wc_get_checkout_url() / url_to_postid() need WP_Rewrite; callers like woocommerce_currency
+		// may run during plugin bootstrap (e.g. PayPal Payments) before rewrite is ready.
+		if ( $wp_rewrite instanceof WP_Rewrite ) {
+			if ( function_exists( 'wc_get_checkout_url' ) ) {
+				$checkout_path = wp_parse_url( wc_get_checkout_url(), PHP_URL_PATH );
+				$referer_path  = wp_parse_url( $referer, PHP_URL_PATH );
+				if ( $checkout_path && $referer_path && untrailingslashit( $referer_path ) === untrailingslashit( $checkout_path ) ) {
+					$is_checkout = true;
+				}
+			}
+
+			if ( ! $is_checkout ) {
+				$post_id = url_to_postid( $referer );
+				if ( $post_id ) {
+					$post        = get_post( $post_id );
+					$is_checkout = is_a( $post, 'WP_Post' ) && ( has_block( 'woocommerce/checkout', $post ) || has_shortcode( $post->post_content, 'woocommerce_checkout' ) );
+				}
 			}
 		}
 
-		$post_id = url_to_postid( $referer );
-		if ( ! $post_id ) {
-			return false;
-		}
+		$is_checkout = (bool) apply_filters( 'wmc_referer_is_checkout_page', $is_checkout, $referer );
+		do_action( 'wmc_referer_is_checkout_page_resolved', $is_checkout, $referer );
 
-		$post = get_post( $post_id );
-
-		return is_a( $post, 'WP_Post' ) && ( has_block( 'woocommerce/checkout', $post ) || has_shortcode( $post->post_content, 'woocommerce_checkout' ) );
+		return $is_checkout;
 	}
 }
 if ( ! function_exists( 'wmc_get_store_api_request_route' ) ) {
@@ -316,6 +326,29 @@ if ( ! function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) 
 		return true;
 	}
 }
+if ( ! function_exists( 'wmc_curcy_debug_log' ) ) {
+	/**
+	 * Write a debug entry to WooCommerce logs (WooCommerce → Status → Logs, source curcy_debug).
+	 *
+	 * @param string $message Log message.
+	 * @param array  $context Optional context appended as JSON.
+	 */
+	function wmc_curcy_debug_log( $message, $context = array() ) {
+		$message = (string) $message;
+		if ( ! is_array( $context ) ) {
+			$context = array();
+		}
+		$message = apply_filters( 'wmc_curcy_debug_log_message', $message, $context );
+		if ( function_exists( 'wc_get_logger' ) ) {
+			$payload = $message;
+			if ( $context ) {
+				$payload .= ' ' . wp_json_encode( $context );
+			}
+			wc_get_logger()->debug( $payload, array( 'source' => 'curcy_debug' ) );
+		}
+		do_action( 'wmc_curcy_debug_logged', $message, $context );
+	}
+}
 if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
 	/**
 	 * Rebuild priced order lines from the cart after cart totals were prepared in $currency.
@@ -361,6 +394,13 @@ if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
 			$order->set_currency( $currency );
 			$order->calculate_totals( true );
 		} catch ( Exception $e ) {
+			wmc_curcy_debug_log(
+				'wmc_resync_order_amounts_from_cart exception: ' . sanitize_text_field( $e->getMessage() ),
+				array(
+					'order_id' => $order->get_id(),
+					'currency' => $currency,
+				)
+			);
 			// Recover empty priced lines if recreate failed mid-way.
 			if ( ! $order->get_items( array( 'line_item' ) ) ) {
 				try {
@@ -372,8 +412,18 @@ if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
 					$order->set_currency( $currency );
 					$order->calculate_totals( true );
 				} catch ( Exception $recover_exception ) {
+					wmc_curcy_debug_log(
+						'wmc_resync_order_amounts_from_cart recover failed: ' . sanitize_text_field( $recover_exception->getMessage() ),
+						array(
+							'order_id' => $order->get_id(),
+							'currency' => $currency,
+						)
+					);
+
 					return false;
 				}
+
+				return true;
 			}
 
 			return false;
@@ -386,19 +436,24 @@ if ( ! function_exists( 'wmc_is_checkout_payment_context' ) ) {
 	/**
 	 * Checkout payment / totals request where multi-pay OFF must use the default currency.
 	 * Detects classic WC AJAX before WOOCOMMERCE_CHECKOUT exists (defined on template_redirect),
+	 * a classic checkout form POSTed to any URL (the place-order trigger of WC_Form_Handler::checkout_action),
 	 * and Store API checkout / checkout-scoped cart requests.
 	 *
 	 * @return bool
 	 */
 	function wmc_is_checkout_payment_context() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- WooCommerce checkout AJAX; no plugin nonce on wc-ajax.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing -- WooCommerce checkout request detection only; WooCommerce verifies its own checkout nonce.
 		if ( isset( $_REQUEST['wc-ajax'] ) ) {
 			$wc_ajax = sanitize_text_field( wp_unslash( $_REQUEST['wc-ajax'] ) );
 			if ( in_array( $wc_ajax, array( 'checkout', 'update_order_review' ), true ) ) {
 				return true;
 			}
 		}
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( isset( $_POST['woocommerce_checkout_place_order'] ) ) {
+			return true;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing
 
 		if ( function_exists( 'is_checkout' ) && is_checkout() ) {
 			return true;

@@ -17,6 +17,7 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 				$this,
 				'woocommerce_checkout_update_order_review'
 			), 99 );
+			add_action( 'woocommerce_before_checkout_process', array( $this, 'change_currency_to_checkout' ) );
 			add_action( 'woocommerce_checkout_create_order', array(
 				$this,
 				'enforce_default_order_currency'
@@ -42,8 +43,8 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 
 	/**
 	 * When Pay in many currencies is off, order currency must match default (totals currency).
-	 * If the order already has priced lines built in another currency, rebuild amounts from cart
-	 * after switching to default — do not only relabel the currency code.
+	 * Always rebuild priced lines from a cart recalculated in the default currency — do not only
+	 * relabel the currency code, and do not decide from float amount matching.
 	 *
 	 * @param WC_Order $order Order being created or updated.
 	 */
@@ -56,30 +57,50 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 			return;
 		}
 
-		// Capture mismatch before prepare() changes the in-request pricing currency.
-		$needs_amount_sync = (
-			$order->get_currency() !== $default_currency
-			|| $this->settings->get_current_currency() !== $default_currency
-		);
-
-		if ( function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) {
-			wmc_prepare_default_currency_for_checkout_payment( $this->settings );
-		} elseif ( $this->settings->get_current_currency() !== $default_currency ) {
-			$this->settings->set_current_currency( $default_currency, false );
-			if ( function_exists( 'WC' ) && WC()->cart ) {
-				WC()->cart->calculate_totals();
-			}
-		}
+		wmc_prepare_default_currency_for_checkout_payment( $this->settings );
 
 		if ( $order->get_currency() !== $default_currency ) {
 			$order->set_currency( $default_currency );
 		}
 
-		// Classic create_order: lines are copied from cart after this hook — prepare is enough.
-		// Store API draft orders already have lines — sync currency and amounts together.
-		if ( $needs_amount_sync && function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
-			wmc_resync_order_amounts_from_cart( $order, $default_currency );
+		// Classic create_order copies cart lines in set_data_from_cart() BEFORE this hook runs, so they can hold
+		// amounts priced in another currency. Store API draft orders already have lines too.
+		// Always resync from the cart priced in the default currency when multi-pay is off.
+		$needs_amount_sync = (bool) apply_filters( 'wmc_order_needs_amount_sync', true, $order, $default_currency );
+		if ( $needs_amount_sync ) {
+			$synced = wmc_resync_order_amounts_from_cart( $order, $default_currency );
+			if ( ! $synced ) {
+				wmc_curcy_debug_log(
+					'Order amount resync failed during default-currency enforcement.',
+					array(
+						'order_id'    => $order->get_id(),
+						'currency'    => $default_currency,
+						'order_total' => $order->get_total(),
+						'cart_total'  => ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_total( 'edit' ) : null,
+					)
+				);
+			}
 		}
+		do_action( 'wmc_default_order_currency_enforced', $order, $default_currency, $needs_amount_sync );
+	}
+
+	/**
+	 * Force the default currency as soon as WooCommerce starts processing a classic checkout
+	 * (WOOCOMMERCE_CHECKOUT is defined) when Pay in many currencies is off, then recalculate totals.
+	 * The price memo key includes the current currency, so amounts converted earlier are not reused.
+	 */
+	public function change_currency_to_checkout() {
+		if ( $this->settings->get_enable_multi_payment() ) {
+			return;
+		}
+		$default_currency = $this->settings->get_default_currency();
+		if ( $default_currency && $this->settings->get_current_currency() !== $default_currency ) {
+			$this->settings->set_current_currency( $default_currency, false );
+			if ( function_exists( 'WC' ) && WC()->cart ) {
+				WC()->cart->calculate_totals();
+			}
+		}
+		do_action( 'wmc_changed_currency_to_checkout', $default_currency, $this->settings );
 	}
 
 	/**

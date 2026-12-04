@@ -1,5 +1,12 @@
 *** CURCY - Multi Currency for WooCommerce Changelog ***
 
+2026.12.04 - version 2.2.24
+- Fixed: Classic checkout submitted to any URL (not only the checkout page) now forces the default currency when Pay in many currencies is off
+- Fixed: Orders whose lines and totals were priced in another currency are resynced to the default currency even when the order currency code already matches
+- Fixed: Default currency is applied as soon as WooCommerce starts processing a classic checkout so prices converted earlier in the request are not reused
+- Fixed: Place-order requests still switch to the default currency when multi-pay is off even if the request Accept header includes text/css
+- Added: Debug logging via WooCommerce logger source curcy_debug when default-currency order amount resync fails
+
 2026.11.20 - version 2.2.23
 - Fixed: Store API route endpoint matching is case-insensitive so checkout/cart/batch paths are recognised regardless of casing
 - Fixed: Product price memo keys include the current currency so converted prices are not reused after a mid-request currency switch

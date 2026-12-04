@@ -2,26 +2,31 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: CURCY - Multi Currency for WooCommerce 2.2.20.1.1\n"
+"Project-Id-Version: CURCY - Multi Currency for WooCommerce 2.2.23\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/woo-multi-currency/\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-05 06:37+0000\n"
+"POT-Creation-Date: 2026-11-26 07:51+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: audit-fix-i18n.php\n"
+"X-Generator: i18n-audit (php token scan)\n"
 "X-Domain: woo-multi-currency\n"
+
 #: admin/admin.php:44
 msgid " to set default currency."
 msgstr ""
 
-#: admin/order.php:221
+#. translators: %s: taxes
+#: admin/order.php:228
+#, php-format
 msgid "(includes %s)"
 msgstr ""
 
+#. translators: %s: Woo Discount Rule settings link
 #: plugins/woo_discount_rules.php:86
+#, php-format
 msgid "<strong>Multi Currency for WooCommerce and Woo Discount Rules compatibility issue</strong>: To make the two plugins work properly, please go to <a href=\"%s\">Woo Discount Rules/Settings/Third party plugin conflict fixes & options</a> and check the \"No\" checkbox next to \"Do you have custom prices set using another plugin or custom code?\""
 msgstr ""
 
@@ -47,6 +52,10 @@ msgstr ""
 
 #: admin/settings.php:1366
 msgid "Active currency text color"
+msgstr ""
+
+#: plugins/wc-blocks-integration/class-wc-blocks-store-api-extension.php:94
+msgid "Active storefront currency code."
 msgstr ""
 
 #: admin/settings.php:517
@@ -122,7 +131,7 @@ msgstr ""
 msgid "Background color"
 msgstr ""
 
-#: admin/order.php:115
+#: admin/order.php:122
 msgid "Base on Currency"
 msgstr ""
 
@@ -176,6 +185,10 @@ msgstr ""
 
 #: admin/settings.php:1409
 msgid "CSS"
+msgstr ""
+
+#: plugins/wc-blocks-integration/class-wc-blocks-store-api-extension.php:118
+msgid "CURCY plugin version that registered this extension."
 msgstr ""
 
 #: admin/settings.php:915
@@ -238,7 +251,7 @@ msgstr ""
 msgid "Currencies Bar"
 msgstr ""
 
-#: admin/order.php:109
+#: admin/order.php:116
 #: admin/settings.php:375
 #: admin/settings.php:705
 msgid "Currency"
@@ -261,7 +274,7 @@ msgstr ""
 msgid "Currency Price Switcher"
 msgstr ""
 
-#: admin/order.php:121
+#: admin/order.php:128
 msgid "Currency Rate"
 msgstr ""
 
@@ -296,7 +309,7 @@ msgid "Currency price collate"
 msgstr ""
 
 #: admin/order.php:63
-#: admin/order.php:137
+#: admin/order.php:144
 msgid "Currency: "
 msgstr ""
 
@@ -320,8 +333,10 @@ msgstr ""
 msgid "Data storage method"
 msgstr ""
 
-#: admin/admin.php:238
+#. translators: 1: currency code, 2: minimum decimals
+#: admin/admin.php:239
 #: frontend/price.php:586
+#, php-format
 msgid "Decimals of %1$s must be at least %2$d. Please update the Number of Decimals."
 msgstr ""
 
@@ -330,6 +345,10 @@ msgstr ""
 #: includes/data.php:791
 #: includes/elementor/widget.php:61
 msgid "Default"
+msgstr ""
+
+#: plugins/wc-blocks-integration/class-wc-blocks-store-api-extension.php:100
+msgid "Default store currency code."
 msgstr ""
 
 #: admin/settings.php:201
@@ -428,6 +447,10 @@ msgstr ""
 msgid "European Union"
 msgstr ""
 
+#: plugins/wc-blocks-integration/class-wc-blocks-store-api-extension.php:112
+msgid "Exchange rate of the active currency (including fee), as configured."
+msgstr ""
+
 #: admin/settings.php:1617
 msgid "Exchange rate resources."
 msgstr ""
@@ -520,7 +543,9 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#. translators: 1: display price
 #: frontend/price.php:124
+#, php-format
 msgid "From: %s"
 msgstr ""
 
@@ -607,7 +632,7 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-#: plugins/catna.php:97
+#: plugins/catna.php:100
 msgid "Leave blank to not limit that"
 msgstr ""
 
@@ -675,7 +700,7 @@ msgstr ""
 msgid "MaxMind Geolocation (Premium)"
 msgstr ""
 
-#: plugins/catna.php:98
+#: plugins/catna.php:101
 msgid "Maximum price"
 msgstr ""
 
@@ -683,11 +708,11 @@ msgstr ""
 msgid "Memory Limit"
 msgstr ""
 
-#: plugins/catna.php:86
+#: plugins/catna.php:89
 msgid "Minimum acceptable price"
 msgstr ""
 
-#: plugins/catna.php:87
+#: plugins/catna.php:90
 msgid "Minimum price"
 msgstr ""
 
@@ -725,7 +750,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: frontend/cache.php:83
+#: frontend/cache.php:84
 msgid "Nonce invalid"
 msgstr ""
 
@@ -741,8 +766,10 @@ msgstr ""
 msgid "On certain servers, some storage methods may cause the selected currency to reset to the default after selection. If this occurs, try using a different storage method."
 msgstr ""
 
-#: plugins/woocommerce_wholesale_prices.php:96
-#: plugins/woocommerce_wholesale_prices.php:178
+#. translators: %1$s: user role name
+#: plugins/woocommerce_wholesale_prices.php:97
+#: plugins/woocommerce_wholesale_prices.php:180
+#, php-format
 msgid "Only applies to users with the role of %1$s"
 msgstr ""
 
@@ -784,7 +811,9 @@ msgstr ""
 msgid "Plain Vertical"
 msgstr ""
 
+#. translators: %1$s: login url, %2$s: cashback value
 #: plugins/woo-wallet.php:260
+#, php-format
 msgid "Please <a href=\"%1$s\">log in</a> to avail %2$s cashback from this order."
 msgstr ""
 
@@ -1003,8 +1032,10 @@ msgstr ""
 msgid "Text color"
 msgstr ""
 
-#: admin/admin.php:236
+#. translators: %s: currency code
+#: admin/admin.php:237
 #: frontend/price.php:582
+#, php-format
 msgid "The %s exchange rate must be greater than 0. Please update the exchange rate."
 msgstr ""
 
@@ -1033,7 +1064,9 @@ msgstr ""
 msgid "Title:"
 msgstr ""
 
+#. translators: %1$s: logging file path
 #: admin/system.php:84
+#, php-format
 msgid "To allow logging, make %1$s writable."
 msgstr ""
 
@@ -1120,7 +1153,9 @@ msgstr ""
 msgid "Update Rate"
 msgstr ""
 
+#. translators: %s: cashback value
 #: plugins/woo-wallet.php:257
+#, php-format
 msgid "Upon placing this order a cashback of %s will be credited to your wallet."
 msgstr ""
 
@@ -1158,8 +1193,12 @@ msgstr ""
 msgid "When currency is switched on cart/checkout page by the \"Change currency follow\" option above, also switch currency of the whole current customer session"
 msgstr ""
 
-#: plugins/woocommerce_wholesale_prices.php:80
-#: plugins/woocommerce_wholesale_prices.php:162
+#: plugins/wc-blocks-integration/class-wc-blocks-store-api-extension.php:106
+msgid "Whether pay in many currencies is enabled."
+msgstr ""
+
+#: plugins/woocommerce_wholesale_prices.php:81
+#: plugins/woocommerce_wholesale_prices.php:164
 msgid "Wholesale Prices"
 msgstr ""
 
@@ -1210,6 +1249,41 @@ msgstr ""
 msgid "_SERVER system"
 msgstr ""
 
+#: includes/blocks/block.json
+msgctxt "block description"
+msgid "Display currency selector for WooCommerce Multi Currency"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block keyword"
+msgid "currency"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block keyword"
+msgid "multi currency"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block keyword"
+msgid "switcher"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block keyword"
+msgid "woo"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block keyword"
+msgid "woocommerce"
+msgstr ""
+
+#: includes/blocks/block.json
+msgctxt "block title"
+msgid "Currency Selector"
+msgstr ""
+
 #: admin/settings.php:678
 msgid "create account and paste API Key here to use."
 msgstr ""
@@ -1221,4 +1295,3 @@ msgstr ""
 #: admin/settings.php:946
 msgid "more"
 msgstr ""
-

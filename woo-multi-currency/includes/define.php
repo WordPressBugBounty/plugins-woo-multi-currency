@@ -10,6 +10,7 @@ define( 'WOOMULTI_CURRENCY_F_FRONTEND', WOOMULTI_CURRENCY_F_DIR . "frontend" . D
 define( 'WOOMULTI_CURRENCY_F_WIDGETS', WOOMULTI_CURRENCY_F_FRONTEND . "widgets" . DIRECTORY_SEPARATOR );
 define( 'WOOMULTI_CURRENCY_F_LANGUAGES', WOOMULTI_CURRENCY_F_DIR . "languages" . DIRECTORY_SEPARATOR );
 define( 'WOOMULTI_CURRENCY_F_INCLUDES', WOOMULTI_CURRENCY_F_DIR . "includes" . DIRECTORY_SEPARATOR );
+define( 'WOOMULTI_CURRENCY_F_CLASS', WOOMULTI_CURRENCY_F_INCLUDES . "class" . DIRECTORY_SEPARATOR );
 define( 'WOOMULTI_CURRENCY_F_PLUGINS', WOOMULTI_CURRENCY_F_DIR . "plugins" . DIRECTORY_SEPARATOR );
 $plugin_url = plugins_url( '', __FILE__ );
 $plugin_url = str_replace( '/includes', '', $plugin_url );
@@ -26,6 +27,10 @@ define( 'WOOMULTI_CURRENCY_F_UNIT_CHECK_OPTION', 'wmc_currency_unit_check' );
 /*Include functions file*/
 if ( is_file( WOOMULTI_CURRENCY_F_INCLUDES . "data.php" ) ) {
 	require_once WOOMULTI_CURRENCY_F_INCLUDES . "data.php";
+}
+
+if ( is_file( WOOMULTI_CURRENCY_F_CLASS . "shortcode-output-sanitizer.php" ) ) {
+	require_once WOOMULTI_CURRENCY_F_CLASS . "shortcode-output-sanitizer.php";
 }
 
 if ( is_file( WOOMULTI_CURRENCY_F_INCLUDES . "functions.php" ) ) {

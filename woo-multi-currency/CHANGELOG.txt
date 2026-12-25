@@ -1,5 +1,13 @@
 *** CURCY - Multi Currency for WooCommerce Changelog ***
 
+2026.12.25 - version 2.2.25
+- Fixed: Convert min_price and max_price for WooCommerce Product Collection queries
+- Fixed: Currency selector URLs and block HTML no longer re-parse request-derived [ ] as shortcodes
+- Fixed: text/css Accept short-circuit now allows all checkout payment contexts (classic and Store API), not only woocommerce_checkout_place_order
+- Fixed: Order amount resync aborts when the cart currency does not match the target currency instead of relabelling foreign amounts
+- Fixed: Checkout is blocked when the default-currency switch or order amount resync fails while Pay in many currencies is off
+- Fixed: Store API post-payment enforce skips abort when the cart was already cleared and the order is already in the default currency
+
 2026.12.04 - version 2.2.24
 - Fixed: Classic checkout submitted to any URL (not only the checkout page) now forces the default currency when Pay in many currencies is off
 - Fixed: Orders whose lines and totals were priced in another currency are resynced to the default currency even when the order currency code already matches

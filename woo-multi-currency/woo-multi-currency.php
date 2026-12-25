@@ -3,7 +3,7 @@
  * Plugin Name: CURCY - Multi Currency for WooCommerce
  * Plugin URI: https://villatheme.com/extensions/woo-multi-currency/
  * Description: Allows you to display prices and accepts payments in multiple currencies. Working only with WooCommerce.
- * Version: 2.2.24
+ * Version: 2.2.25
  * Author: VillaTheme
  * Author URI: https://villatheme.com
  * License:           GPL v2 or later
@@ -13,16 +13,16 @@
  * Domain Path: /languages
  * Requires Plugins: woocommerce
  * Requires at least: 6.0
- * Tested up to: 7.1
+ * Tested up to: 7.2
  * WC requires at least: 7.0
- * WC tested up to: 11.3
+ * WC tested up to: 11.4
  * Requires PHP: 7.4
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WOOMULTI_CURRENCY_F_VERSION', '2.2.24' );
+define( 'WOOMULTI_CURRENCY_F_VERSION', '2.2.25' );
 define( 'WOOMULTI_CURRENCY_F_FILE', __FILE__ );
 
 /**

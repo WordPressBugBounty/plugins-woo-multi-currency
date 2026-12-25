@@ -155,7 +155,7 @@ class WOOMULTI_CURRENCY_F_Frontend_Filter_Price {
 			return $args;
 		}
 
-		if ( ! $wp_query->is_main_query() || ( ! isset( $_GET['max_price'] ) && ! isset( $_GET['min_price'] ) ) ) {
+		if ( ! $this->is_price_filter_query( $wp_query ) || ( ! isset( $_GET['max_price'] ) && ! isset( $_GET['min_price'] ) ) ) {
 			return $args;
 		}
 		$this->min_price = isset( $_GET['min_price'] ) ? floatval( sanitize_text_field( wp_unslash( $_GET['min_price'] ) ) ) : 0;
@@ -182,7 +182,7 @@ class WOOMULTI_CURRENCY_F_Frontend_Filter_Price {
 			return $args;
 		}
 
-		if ( ! $wp_query->is_main_query() || ( ! isset( $_GET['max_price'] ) && ! isset( $_GET['min_price'] ) ) ) {
+		if ( ! $this->is_price_filter_query( $wp_query ) || ( ! isset( $_GET['max_price'] ) && ! isset( $_GET['min_price'] ) ) ) {
 			return $args;
 		}
 
@@ -251,5 +251,19 @@ class WOOMULTI_CURRENCY_F_Frontend_Filter_Price {
 		}
 
 		return $data_query;
+	}
+
+	/**
+	 * @param WP_Query $wp_query Query.
+	 *
+	 * @return bool
+	 */
+	private function is_price_filter_query( $wp_query ) {
+		$is_collection = $wp_query instanceof WP_Query && $wp_query->get( 'isProductCollection' );
+		$applies       = $wp_query->is_main_query() || $is_collection;
+		$applies       = apply_filters( 'wmc_is_price_filter_query', $applies, $wp_query );
+		do_action( 'wmc_checked_price_filter_query', $applies, $wp_query );
+
+		return (bool) $applies;
 	}
 }

@@ -26,7 +26,7 @@ class WOOMULTI_CURRENCY_F_Frontend_Shortcode {
 					$posted_url = wp_validate_redirect( $posted_url, '' );
 				}
 			}
-			$this->current_url = $posted_url ?: remove_query_arg( 'wmc-currency' );
+			$this->current_url = WOOMULTI_CURRENCY_F_Shortcode_Output_Sanitizer::encode_shortcode_chars_in_url( $posted_url ?: remove_query_arg( 'wmc-currency' ) );
 		}
 	}
 

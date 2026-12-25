@@ -703,7 +703,18 @@ class WOOMULTI_CURRENCY_F_Data {
 
 		}
 
-		return apply_filters( 'wmc_get_links', $links );
+		$links = apply_filters( 'wmc_get_links', $links );
+		if ( is_array( $links ) ) {
+			foreach ( $links as $currency_code => $link ) {
+				if ( ! is_string( $link ) ) {
+					continue;
+				}
+				$links[ $currency_code ] = WOOMULTI_CURRENCY_F_Shortcode_Output_Sanitizer::encode_shortcode_chars_in_url( $link );
+			}
+		}
+		do_action( 'wmc_got_links', $links );
+
+		return $links;
 	}
 
 	/**
@@ -1112,12 +1123,10 @@ class WOOMULTI_CURRENCY_F_Data {
 	 * @param bool $checkout
 	 */
 	public function set_current_currency( $currency_code, $checkout = true ) {
-		if ( ! empty( $_SERVER['HTTP_ACCEPT'] ) ) {
+		if ( $checkout && ! empty( $_SERVER['HTTP_ACCEPT'] ) ) {
 			if ( strpos( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ) ), 'text/css' ) !== false ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Place-order detection only; WooCommerce verifies checkout nonce.
-				$is_place_order = isset( $_POST['woocommerce_checkout_place_order'] );
-				// Place-order with multi-pay off must still switch to the default currency.
-				if ( ! ( $is_place_order && ! $this->get_enable_multi_payment() ) ) {
+				$allow_checkout_switch = ! $this->get_enable_multi_payment() && wmc_is_checkout_payment_context();
+				if ( ! $allow_checkout_switch ) {
 					return;
 				}
 			}

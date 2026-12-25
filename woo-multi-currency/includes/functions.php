@@ -306,7 +306,7 @@ if ( ! function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) 
 		if ( ! $settings ) {
 			$settings = WOOMULTI_CURRENCY_F_Data::get_ins();
 		}
-		if ( ! $settings || ! method_exists( $settings, 'get_enable_multi_payment' ) || $settings->get_enable_multi_payment() ) {
+		if ( ! $settings || $settings->get_enable_multi_payment() ) {
 			return false;
 		}
 
@@ -317,6 +317,18 @@ if ( ! function_exists( 'wmc_prepare_default_currency_for_checkout_payment' ) ) 
 
 		if ( $settings->get_current_currency() !== $default_currency ) {
 			$settings->set_current_currency( $default_currency, false );
+		}
+
+		if ( $settings->get_current_currency() !== $default_currency ) {
+			wmc_curcy_debug_log(
+				'Failed to switch to default currency for checkout payment.',
+				array(
+					'expected' => $default_currency,
+					'current'  => $settings->get_current_currency(),
+				)
+			);
+
+			return false;
 		}
 
 		if ( function_exists( 'WC' ) && WC()->cart ) {
@@ -349,6 +361,42 @@ if ( ! function_exists( 'wmc_curcy_debug_log' ) ) {
 		do_action( 'wmc_curcy_debug_logged', $message, $context );
 	}
 }
+if ( ! function_exists( 'wmc_abort_checkout_currency_mismatch' ) ) {
+	/**
+	 * Block checkout when the default-currency switch or order amount resync fails.
+	 *
+	 * @param string $message User-facing error message.
+	 * @param array  $context Optional debug context.
+	 *
+	 * @return void
+	 * @throws \Automattic\WooCommerce\StoreApi\Exceptions\RouteException For Store API requests.
+	 * @throws Exception For classic checkout.
+	 */
+	function wmc_abort_checkout_currency_mismatch( $message, $context = array() ) {
+		$message = (string) $message;
+		if ( ! is_array( $context ) ) {
+			$context = array();
+		}
+		$message = apply_filters( 'wmc_abort_checkout_currency_mismatch_message', $message, $context );
+		wmc_curcy_debug_log( $message, $context );
+		do_action( 'wmc_abort_checkout_currency_mismatch', $message, $context );
+
+		$safe_message = esc_html( $message );
+		if ( wmc_is_request_to_store_api() && class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+				'wmc_checkout_currency_mismatch',
+				$safe_message,
+				409
+			);
+		}
+
+		if ( function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice( $safe_message, 'error' );
+		}
+
+		throw new Exception( $safe_message );
+	}
+}
 if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
 	/**
 	 * Rebuild priced order lines from the cart after cart totals were prepared in $currency.
@@ -365,6 +413,20 @@ if ( ! function_exists( 'wmc_resync_order_amounts_from_cart' ) ) {
 		}
 
 		if ( ! WC()->checkout() ) {
+			return false;
+		}
+
+		$current = WOOMULTI_CURRENCY_F_Data::get_ins()->get_current_currency();
+		if ( $current !== $currency ) {
+			wmc_curcy_debug_log(
+				'wmc_resync_order_amounts_from_cart aborted: cart currency does not match target currency.',
+				array(
+					'order_id' => $order->get_id(),
+					'expected' => $currency,
+					'current'  => $current,
+				)
+			);
+
 			return false;
 		}
 

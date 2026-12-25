@@ -261,7 +261,7 @@ class WOOMULTI_CURRENCY_Block {
 		$shortcode = '[woo_multi_currency' . implode( ' ', $shortcode_atts ) . ']';
 		$shortcode = apply_filters( 'wmc_block_preview_shortcode', $shortcode, $layout, $flag_size, $direction, $params );
 
-		$html = do_shortcode( $shortcode );
+		$html = WOOMULTI_CURRENCY_F_Shortcode_Output_Sanitizer::neutralize_shortcode_chars_in_html( do_shortcode( $shortcode ) );
 		do_action( 'wmc_block_preview_rendered', $html, $shortcode, $params );
 
 		// Get enqueued assets URLs
@@ -386,7 +386,7 @@ class WOOMULTI_CURRENCY_Block {
 
 		$shortcode = '[woo_multi_currency' . implode( ' ', $shortcode_atts ) . ']';
 		$shortcode = apply_filters( 'wmc_block_render_shortcode', $shortcode, $layout, $flag_size, $direction, $attributes );
-		$html      = do_shortcode( $shortcode );
+		$html      = WOOMULTI_CURRENCY_F_Shortcode_Output_Sanitizer::neutralize_shortcode_chars_in_html( do_shortcode( $shortcode ) );
 		do_action( 'wmc_block_rendered', $html, $shortcode, $attributes );
 
 		return $html;

@@ -57,29 +57,62 @@ class WOOMULTI_CURRENCY_F_Frontend_Checkout {
 			return;
 		}
 
-		wmc_prepare_default_currency_for_checkout_payment( $this->settings );
+		$cart_ready = function_exists( 'WC' ) && WC()->cart && ! WC()->cart->is_empty();
+		$prepared   = wmc_prepare_default_currency_for_checkout_payment( $this->settings );
+		if ( ! $prepared || $this->settings->get_current_currency() !== $default_currency ) {
+			// After payment Store API may clear the cart; skip if an earlier hook already stamped default currency.
+			if ( ! $cart_ready && $order->get_currency() === $default_currency ) {
+				do_action( 'wmc_default_order_currency_enforced', $order, $default_currency, false );
 
-		if ( $order->get_currency() !== $default_currency ) {
-			$order->set_currency( $default_currency );
+				return;
+			}
+			wmc_abort_checkout_currency_mismatch(
+				__( 'Unable to process the order in the store currency. Please try again.', 'woo-multi-currency' ),
+				array(
+					'order_id' => $order->get_id(),
+					'expected' => $default_currency,
+					'current'  => $this->settings->get_current_currency(),
+					'stage'    => 'prepare',
+				)
+			);
 		}
 
 		// Classic create_order copies cart lines in set_data_from_cart() BEFORE this hook runs, so they can hold
 		// amounts priced in another currency. Store API draft orders already have lines too.
 		// Always resync from the cart priced in the default currency when multi-pay is off.
+		// Do not stamp the order currency until amounts are rebuilt (or sync is intentionally skipped).
 		$needs_amount_sync = (bool) apply_filters( 'wmc_order_needs_amount_sync', true, $order, $default_currency );
 		if ( $needs_amount_sync ) {
+			if ( ! $cart_ready ) {
+				if ( $order->get_currency() === $default_currency ) {
+					do_action( 'wmc_default_order_currency_enforced', $order, $default_currency, false );
+
+					return;
+				}
+				wmc_abort_checkout_currency_mismatch(
+					__( 'Unable to process the order in the store currency. Please try again.', 'woo-multi-currency' ),
+					array(
+						'order_id' => $order->get_id(),
+						'currency' => $default_currency,
+						'stage'    => 'resync_no_cart',
+					)
+				);
+			}
 			$synced = wmc_resync_order_amounts_from_cart( $order, $default_currency );
 			if ( ! $synced ) {
-				wmc_curcy_debug_log(
-					'Order amount resync failed during default-currency enforcement.',
+				wmc_abort_checkout_currency_mismatch(
+					__( 'Unable to process the order in the store currency. Please try again.', 'woo-multi-currency' ),
 					array(
 						'order_id'    => $order->get_id(),
 						'currency'    => $default_currency,
 						'order_total' => $order->get_total(),
-						'cart_total'  => ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_total( 'edit' ) : null,
+						'cart_total'  => WC()->cart->get_total( 'edit' ),
+						'stage'       => 'resync',
 					)
 				);
 			}
+		} elseif ( $order->get_currency() !== $default_currency ) {
+			$order->set_currency( $default_currency );
 		}
 		do_action( 'wmc_default_order_currency_enforced', $order, $default_currency, $needs_amount_sync );
 	}

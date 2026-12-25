@@ -3,8 +3,8 @@ Contributors: villatheme, mrt3vn
 Donate link: https://www.villatheme.com/donate
 Tags: ecommerce, multi currency for woo, woocommerce, woocommerce currency switcher, woocommerce multi currency
 Requires at least: 6.0
-Tested up to: 7.1
-WC tested up to: 11.3
+Tested up to: 7.2
+WC tested up to: 11.4
 Requires PHP: 7.4
 WC requires at least: 7.0
 License: GPL v2 or later
@@ -233,6 +233,14 @@ Check screenshots at https://villatheme.com/woo-multi-currency/ or https://villa
 3. Currency selector widgets using shortcode
 
 == Changelog ==
+
+2026.12.25 - version 2.2.25
+- Fixed: Convert min_price and max_price for WooCommerce Product Collection queries
+- Fixed: Currency selector URLs and block HTML no longer re-parse request-derived [ ] as shortcodes
+- Fixed: text/css Accept short-circuit now allows all checkout payment contexts (classic and Store API), not only woocommerce_checkout_place_order
+- Fixed: Order amount resync aborts when the cart currency does not match the target currency instead of relabelling foreign amounts
+- Fixed: Checkout is blocked when the default-currency switch or order amount resync fails while Pay in many currencies is off
+- Fixed: Store API post-payment enforce skips abort when the cart was already cleared and the order is already in the default currency
 
 2026.12.04 - version 2.2.24
 - Fixed: Classic checkout submitted to any URL (not only the checkout page) now forces the default currency when Pay in many currencies is off
